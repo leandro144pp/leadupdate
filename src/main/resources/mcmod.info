@@ -1,0 +1,10 @@
+[
+  {
+    "modid": "leadupdate",
+    "name": "Lead Update Backport",
+    "description": "Backport de los cambios de las riendas de Minecraft 1.21.6: nueva receta con 5 hilos, cortar con tijeras y atar mobs entre si.",
+    "version": "${version}",
+    "mcversion": "${mcversion}",
+    "authorList": ["Tu nombre"]
+  }
+]

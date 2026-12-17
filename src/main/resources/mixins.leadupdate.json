@@ -1,0 +1,12 @@
+{
+  "required": false,
+  "minVersion": "0.8",
+  "package": "com.example.leadupdate.mixin",
+  "compatibilityLevel": "JAVA_8",
+  "mixins": [
+    "MixinEntityCreature"
+  ],
+  "injectors": {
+    "defaultRequire": 0
+  }
+}
