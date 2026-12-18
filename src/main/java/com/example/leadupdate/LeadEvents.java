@@ -4,6 +4,7 @@ import java.util.List;
 
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityLiving;
+import net.minecraft.entity.item.EntityBoat;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.init.Items;
 import net.minecraft.init.SoundEvents;
@@ -19,8 +20,9 @@ import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
 /**
  * - Cortar riendas con tijeras (clic derecho sobre el mob atado).
  *   Para no bloquear el esquilado de ovejas, en mobs "esquilables" hay que ir agachado.
- * - Atar un mob a otro: agachado + rienda en la mano + clic derecho sobre un mob
- *   mientras llevas otro mob atado a ti. El mob atado pasa a estar atado al nuevo mob.
+ * - Atar un mob a otro mob o a un bote: agachado + rienda en la mano + clic derecho sobre
+ *   el mob o el bote mientras llevas otro mob atado a ti. El mob atado pasa a estar atado
+ *   al nuevo "soporte" (como en 1.21.6).
  */
 @Mod.EventBusSubscriber(modid = LeadUpdate.MODID)
 public class LeadEvents {
@@ -33,22 +35,23 @@ public class LeadEvents {
         EntityPlayer player = event.getEntityPlayer();
         ItemStack stack = event.getItemStack();
 
-        if (!(target instanceof EntityLiving) || stack.isEmpty()) {
-            return;
-        }
-        EntityLiving mob = (EntityLiving) target;
-
-        // 1) Cortar con tijeras
-        if (stack.getItem() instanceof ItemShears
-                && mob.getLeashed()
-                && (player.isSneaking() || !(mob instanceof IShearable))) {
-            cutLeash(event, player, mob, stack);
+        if (stack.isEmpty()) {
             return;
         }
 
-        // 2) Atar un mob a otro
-        if (stack.getItem() == Items.LEAD && player.isSneaking()) {
-            tieToMob(event, player, mob);
+        // 1) Cortar con tijeras (solo mobs)
+        if (target instanceof EntityLiving && stack.getItem() instanceof ItemShears) {
+            EntityLiving mob = (EntityLiving) target;
+            if (mob.getLeashed() && (player.isSneaking() || !(mob instanceof IShearable))) {
+                cutLeash(event, player, mob, stack);
+                return;
+            }
+        }
+
+        // 2) Atar un mob a otro mob o a un bote
+        if (stack.getItem() == Items.LEAD && player.isSneaking()
+                && (target instanceof EntityLiving || target instanceof EntityBoat)) {
+            tieToHolder(event, player, target);
         }
     }
 
@@ -64,11 +67,14 @@ public class LeadEvents {
         event.setCancellationResult(EnumActionResult.SUCCESS);
     }
 
-    private static void tieToMob(PlayerInteractEvent.EntityInteract event, EntityPlayer player,
-                                 EntityLiving newHolder) {
+    private static void tieToHolder(PlayerInteractEvent.EntityInteract event, EntityPlayer player,
+                                    Entity newHolder) {
         // Si el clic es sobre un mob que ya llevas atado, dejamos que vanilla lo suelte.
-        if (newHolder.getLeashed() && newHolder.getLeashHolder() == player) {
-            return;
+        if (newHolder instanceof EntityLiving) {
+            EntityLiving living = (EntityLiving) newHolder;
+            if (living.getLeashed() && living.getLeashHolder() == player) {
+                return;
+            }
         }
 
         List<EntityLiving> held = player.world.getEntitiesWithinAABB(
@@ -104,7 +110,7 @@ public class LeadEvents {
     }
 
     /** Evita ciclos: A atado a B, B atado a A (o cadenas que vuelven a A). */
-    private static boolean createsLoop(EntityLiving tied, EntityLiving newHolder) {
+    private static boolean createsLoop(EntityLiving tied, Entity newHolder) {
         Entity current = newHolder;
         int guard = 0;
         while (current instanceof EntityLiving && ((EntityLiving) current).getLeashed() && guard++ < 64) {
